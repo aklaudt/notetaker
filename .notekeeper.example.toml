@@ -1,0 +1,7 @@
+# Notekeeper Configuration File
+# Copy this file to .notekeeper.toml and adjust settings as needed
+
+# Path where notes will be stored
+# Supports ~ for home directory expansion
+# Default: ~/notes
+notes_path = "~/notes"

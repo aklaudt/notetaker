@@ -1,0 +1,3 @@
+# Notekeeper Configuration
+# Path where notes will be stored (supports ~ for home directory)
+notes_path = "~/notes"
