@@ -10,7 +10,14 @@ A fast, terminal-based note-taking application with tag-based search and autocom
 - **Autocomplete** - Tag autocomplete in both capture and search modes
 - **Multi-Tag Support** - Search for notes with multiple tags (e.g., `#bug #performance`)
 - **Mixed Queries** - Combine tags and text search (e.g., `#bug login error`)
+- **Neovim Integration** - Press Enter on any search result to open it in a tmux floating window (or directly if not in tmux)
 - **Fast & Lightweight** - Built with Go and Bubble Tea TUI framework
+
+## Requirements
+
+- Go 1.19 or higher
+- Neovim (for editing notes from search results)
+- tmux (optional, but recommended for floating window feature)
 
 ## Installation
 
@@ -69,9 +76,17 @@ Working on the login feature. Need to fix authentication bug.
 Press `/` to enter search mode and filter notes by tags or content.
 
 **Keyboard Shortcuts:**
-- `esc` - Return to capture mode
 - `↑`/`↓` or `j`/`k` - Navigate results
+- `enter` - Open selected note in Neovim (tmux popup if available, or direct)
+- `esc` - Return to capture mode
 - `ctrl+q` - Quit application
+
+**Opening Notes in Neovim:**
+- **In tmux**: Opens a floating popup window (90% width/height) with Neovim
+  - Edit the note and close Neovim (`:q`) to return to notetaker
+  - The notetaker app stays running - perfect for quick edits!
+- **Outside tmux**: Opens Neovim directly, taking over the terminal
+  - After closing Neovim, the notetaker app will exit
 
 **Search Features:**
 - **Single tag**: `#bug` - Find all notes with "bug" tag

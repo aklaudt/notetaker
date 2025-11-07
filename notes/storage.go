@@ -137,6 +137,7 @@ func LoadNotesFromFile(filepath string) ([]Note, error) {
 	lines := strings.Split(content, "\n")
 	var currentDate string
 	var currentTime string
+	var currentTimeLineNum int
 	var currentContent []string
 
 	for i := 0; i < len(lines); i++ {
@@ -153,6 +154,8 @@ func LoadNotesFromFile(filepath string) ([]Note, error) {
 						Content:   noteContent,
 						Tags:      ExtractTags(noteContent),
 						Timestamp: parseTimestamp(currentDate, currentTime),
+						FilePath:  filepath,
+						LineNum:   currentTimeLineNum,
 					})
 				}
 				currentContent = []string{}
@@ -179,6 +182,8 @@ func LoadNotesFromFile(filepath string) ([]Note, error) {
 						Content:   noteContent,
 						Tags:      ExtractTags(noteContent),
 						Timestamp: parseTimestamp(currentDate, currentTime),
+						FilePath:  filepath,
+						LineNum:   currentTimeLineNum,
 					})
 				}
 				currentContent = []string{}
@@ -192,6 +197,7 @@ func LoadNotesFromFile(filepath string) ([]Note, error) {
 			_, err := time.Parse("15:04", timeStr)
 			if err == nil {
 				currentTime = timeStr
+				currentTimeLineNum = i + 1 // Line numbers are 1-indexed for editors
 			}
 
 			// Regular content line
@@ -208,6 +214,8 @@ func LoadNotesFromFile(filepath string) ([]Note, error) {
 				Content:   noteContent,
 				Tags:      ExtractTags(noteContent),
 				Timestamp: parseTimestamp(currentDate, currentTime),
+				FilePath:  filepath,
+				LineNum:   currentTimeLineNum,
 			})
 		}
 	}

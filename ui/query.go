@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"fmt"
+	"os"
+	"os/exec"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -246,6 +249,14 @@ func (m *Model) updateQueryMode(msg tea.Msg) tea.Cmd {
 					}
 				}
 				return nil
+
+			case "enter":
+				// Open selected note in Neovim
+				if len(m.results) > 0 && m.cursor < len(m.results) {
+					selectedNote := m.results[m.cursor]
+					return m.openNoteInNeovim(selectedNote)
+				}
+				return nil
 			}
 		}
 	}
@@ -261,5 +272,69 @@ func (m *Model) onQueryInputChange() {
 
 	// Filter results
 	m.filterResultsFromCache()
+}
+
+// openNoteInNeovim opens the selected note in Neovim using a tmux popup
+func (m *Model) openNoteInNeovim(note notes.Note) tea.Cmd {
+	return func() tea.Msg {
+		// Check if file path is set
+		if note.FilePath == "" {
+			return nil
+		}
+
+		// Check if we're running in tmux
+		if os.Getenv("TMUX") == "" {
+			// Not in tmux, fall back to direct nvim (will take over terminal)
+			return m.openNoteInNeovimDirect(note)()
+		}
+
+		// Build neovim command: nvim +<line> <file>
+		nvimCmd := "nvim"
+		if note.LineNum > 0 {
+			nvimCmd = fmt.Sprintf("nvim +%d '%s'", note.LineNum, note.FilePath)
+		} else {
+			nvimCmd = fmt.Sprintf("nvim '%s'", note.FilePath)
+		}
+
+		// Use tmux popup to show neovim in a floating window
+		// -E: close popup when command exits
+		// -w 90%: width 90% of terminal
+		// -h 90%: height 90% of terminal
+		cmd := exec.Command("tmux", "display-popup", "-E", "-w", "90%", "-h", "90%", nvimCmd)
+
+		// Run tmux popup (non-blocking for the main app)
+		if err := cmd.Run(); err != nil {
+			fmt.Fprintf(os.Stderr, "Error opening tmux popup: %v\n", err)
+		}
+
+		// Return nil to keep the app running
+		return nil
+	}
+}
+
+// openNoteInNeovimDirect opens the note directly in nvim (fallback for non-tmux)
+func (m *Model) openNoteInNeovimDirect(note notes.Note) tea.Cmd {
+	return func() tea.Msg {
+		// Build neovim command: nvim +<line> <file>
+		args := []string{}
+		if note.LineNum > 0 {
+			args = append(args, fmt.Sprintf("+%d", note.LineNum))
+		}
+		args = append(args, note.FilePath)
+
+		// Create the command
+		cmd := exec.Command("nvim", args...)
+		cmd.Stdin = os.Stdin
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+
+		// Run neovim (this will take over the terminal)
+		if err := cmd.Run(); err != nil {
+			fmt.Fprintf(os.Stderr, "Error opening nvim: %v\n", err)
+		}
+
+		// After neovim exits, quit the application
+		return tea.Quit()
+	}
 }
 
