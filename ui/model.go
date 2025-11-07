@@ -21,6 +21,7 @@ type Model struct {
 	// Query mode fields
 	queryInput       textinput.Model
 	allNotes         []notes.Note  // All notes loaded from disk
+	allTagsSorted    []string      // Cached sorted list of all tags
 	results          []notes.Note  // Filtered results for display
 	viewport         viewport.Model
 	cursor           int
@@ -127,6 +128,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.captureInput.Blur()
 				// Load all notes first
 				cmds = append(cmds, m.loadAllNotes())
+				// Return early to prevent "/" from being added to input
+				return m, tea.Batch(cmds...)
 			}
 
 		case "esc":
@@ -137,8 +140,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.queryInput.Blur()
 				m.queryInput.SetValue("")
 				m.allNotes = nil
+				m.allTagsSorted = nil
 				m.results = nil
 				m.cursor = 0
+				// Return early to prevent further processing
+				return m, tea.Batch(cmds...)
 			}
 		}
 	}

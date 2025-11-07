@@ -1,6 +1,7 @@
 package notes
 
 import (
+	"sort"
 	"strings"
 )
 
@@ -38,6 +39,9 @@ func GetAllTags(notes []Note) []string {
 		tags = append(tags, tag)
 	}
 
+	// Sort tags alphabetically for consistent ordering
+	sort.Strings(tags)
+
 	return tags
 }
 
@@ -56,6 +60,40 @@ func FilterByTag(notes []Note, tag string) []Note {
 				filtered = append(filtered, note)
 				break
 			}
+		}
+	}
+
+	return filtered
+}
+
+// FilterByMultipleTags filters notes to those containing ALL specified tags (AND logic)
+func FilterByMultipleTags(notes []Note, tags []string) []Note {
+	if len(tags) == 0 {
+		return notes
+	}
+
+	var filtered []Note
+
+	for _, note := range notes {
+		// Check if note has all required tags
+		hasAllTags := true
+		for _, requiredTag := range tags {
+			requiredTag = strings.ToLower(requiredTag)
+			found := false
+			for _, noteTag := range note.Tags {
+				if strings.ToLower(noteTag) == requiredTag {
+					found = true
+					break
+				}
+			}
+			if !found {
+				hasAllTags = false
+				break
+			}
+		}
+
+		if hasAllTags {
+			filtered = append(filtered, note)
 		}
 	}
 

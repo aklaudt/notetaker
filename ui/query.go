@@ -35,17 +35,47 @@ func (m *Model) handleLoadNotes(msg LoadNotesMsg) {
 	if msg.Err != nil {
 		m.err = msg.Err
 		m.allNotes = nil
+		m.allTagsSorted = nil
 		m.results = nil
 		return
 	}
 
 	// Cache all notes
 	m.allNotes = msg.Notes
+	// Cache sorted tag list once to avoid recomputing on every keystroke
+	m.allTagsSorted = notes.GetAllTags(msg.Notes)
 	m.err = nil
 	m.cursor = 0
 
 	// Don't filter yet - just show message that fzf will open
 	// The launchFzfSearch will be called after this returns
+}
+
+// extractTags extracts all complete tags from a query string
+func extractTags(query string) []string {
+	words := strings.Fields(query)
+	var tags []string
+	for _, word := range words {
+		if strings.HasPrefix(word, "#") {
+			tag := strings.TrimPrefix(word, "#")
+			if tag != "" {
+				tags = append(tags, tag)
+			}
+		}
+	}
+	return tags
+}
+
+// extractNonTagContent extracts non-tag content from a query
+func extractNonTagContent(query string) string {
+	words := strings.Fields(query)
+	var nonTags []string
+	for _, word := range words {
+		if !strings.HasPrefix(word, "#") {
+			nonTags = append(nonTags, word)
+		}
+	}
+	return strings.Join(nonTags, " ")
 }
 
 // filterResultsFromCache filters results from the cached allNotes
@@ -61,22 +91,24 @@ func (m *Model) filterResultsFromCache() {
 		// No filter, show all notes
 		m.results = m.allNotes
 	} else {
-		// Check if user is typing a tag (starts with #)
-		if strings.Contains(query, "#") {
-			// Extract tag from query (everything after #)
-			parts := strings.Split(query, "#")
-			if len(parts) > 1 {
-				tagQuery := parts[len(parts)-1]
-				tagQuery = strings.TrimSpace(tagQuery)
-				// Filter by tag
-				m.results = notes.FilterByTag(m.allNotes, tagQuery)
-			} else {
-				m.results = m.allNotes
-			}
-		} else {
-			// Use exact substring match to filter by content
-			m.results = notes.FilterByContent(m.allNotes, query)
+		// Extract tags and content from query
+		tags := extractTags(query)
+		content := extractNonTagContent(query)
+
+		// Start with all notes
+		results := m.allNotes
+
+		// Filter by tags if any complete tags exist
+		if len(tags) > 0 {
+			results = notes.FilterByMultipleTags(results, tags)
 		}
+
+		// Further filter by content if any non-tag text exists
+		if content != "" {
+			results = notes.FilterByContent(results, content)
+		}
+
+		m.results = results
 	}
 
 	m.cursor = 0
@@ -90,27 +122,43 @@ func (m *Model) getTagAutocomplete(prefix string) []string {
 		return nil
 	}
 
-	// Extract the partial tag after the last #
-	parts := strings.Split(prefix, "#")
-	partial := parts[len(parts)-1] // Don't trim - we want to detect trailing space
-
-	// If there's a space after the #tag, don't show autocomplete
-	if strings.Contains(partial, " ") {
+	// Split by spaces to find the last word being typed
+	words := strings.Fields(prefix)
+	if len(words) == 0 {
+		// Handle case where prefix is just whitespace
 		m.autocompleteTags = nil
 		m.autocompleteIdx = 0
 		return nil
 	}
 
-	partial = strings.TrimSpace(partial)
+	// Check if we're in the middle of typing (no trailing space)
+	// If prefix ends with space, don't autocomplete until they start typing again
+	if len(prefix) > 0 && prefix[len(prefix)-1] == ' ' {
+		m.autocompleteTags = nil
+		m.autocompleteIdx = 0
+		return nil
+	}
+
+	// Get the last word - this is what the user is currently typing
+	lastWord := words[len(words)-1]
+
+	// Check if the last word is a tag (starts with #)
+	if !strings.HasPrefix(lastWord, "#") {
+		m.autocompleteTags = nil
+		m.autocompleteIdx = 0
+		return nil
+	}
+
+	// Extract the partial tag (everything after the #)
+	partial := strings.TrimPrefix(lastWord, "#")
 
 	var matches []string
 	if partial == "" {
 		// Return all tags if nothing typed after #
-		matches = notes.GetAllTags(m.allNotes)
+		matches = m.allTagsSorted
 	} else {
-		// Return tags that match the partial
-		allTags := notes.GetAllTags(m.allNotes)
-		for _, tag := range allTags {
+		// Return tags that match the partial (already sorted from cache)
+		for _, tag := range m.allTagsSorted {
 			if strings.HasPrefix(strings.ToLower(tag), strings.ToLower(partial)) {
 				matches = append(matches, tag)
 			}
@@ -131,19 +179,21 @@ func (m *Model) selectAutocompleteTag() {
 	selectedTag := m.autocompleteTags[m.autocompleteIdx]
 	currentValue := m.queryInput.Value()
 
-	// Replace the partial tag with the selected one and add a space
-	if strings.Contains(currentValue, "#") {
-		parts := strings.Split(currentValue, "#")
-		// Keep everything before the last #, then add the selected tag with space
-		beforeTag := strings.Join(parts[:len(parts)-1], "#")
-		var newValue string
-		if beforeTag != "" {
-			newValue = beforeTag + "#" + selectedTag + " "
-		} else {
-			newValue = "#" + selectedTag + " "
-		}
+	// Split by spaces to get individual words
+	words := strings.Fields(currentValue)
+	if len(words) == 0 {
+		// If empty, just add the tag
+		m.queryInput.SetValue("#" + selectedTag + " ")
+	} else {
+		// Replace the last word (the partial tag) with the completed tag
+		words[len(words)-1] = "#" + selectedTag
+		// Join back with spaces and add trailing space for next input
+		newValue := strings.Join(words, " ") + " "
 		m.queryInput.SetValue(newValue)
 	}
+
+	// Move cursor to the end of the input
+	m.queryInput.CursorEnd()
 
 	// Trigger filtering with the new value
 	m.filterResultsFromCache()
