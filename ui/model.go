@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/bubbles/textarea"
@@ -18,10 +19,13 @@ type Model struct {
 	captureInput textarea.Model
 
 	// Query mode fields
-	queryInput textinput.Model
-	results    []notes.Note
-	viewport   viewport.Model
-	cursor     int
+	queryInput       textinput.Model
+	allNotes         []notes.Note  // All notes loaded from disk
+	results          []notes.Note  // Filtered results for display
+	viewport         viewport.Model
+	cursor           int
+	autocompleteTags []string      // Available tags for autocomplete
+	autocompleteIdx  int           // Selected tag in autocomplete
 
 	// Common
 	width  int
@@ -93,18 +97,31 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, tea.Batch(cmds...)
 
+	case SearchResultMsg:
+		if m.mode == QueryModeType {
+			if msg.Err != nil {
+				m.err = msg.Err
+			} else {
+				m.results = msg.Notes
+				m.err = nil
+				m.cursor = 0
+			}
+		}
+		return m, tea.Batch(cmds...)
+
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "ctrl+c", "ctrl+q":
 			return m, tea.Quit
 
 		case "/":
-			// Switch to query mode
+			// Open search mode
 			if m.mode == CaptureModeType {
 				m.mode = QueryModeType
 				m.queryInput.Focus()
+				m.queryInput.SetValue("")
 				m.captureInput.Blur()
-				// Load and display all notes when entering query mode
+				// Load all notes first
 				cmds = append(cmds, m.loadAllNotes())
 			}
 
@@ -115,6 +132,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.captureInput.Focus()
 				m.queryInput.Blur()
 				m.queryInput.SetValue("")
+				m.allNotes = nil
 				m.results = nil
 				m.cursor = 0
 			}
@@ -136,6 +154,37 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case QueryModeType:
 		// Track previous query value
 		previousQuery := m.queryInput.Value()
+
+		// Check if autocomplete should be active based on query
+		shouldShowAutocomplete := strings.Contains(previousQuery, "#") &&
+			!strings.HasSuffix(previousQuery, " ")
+
+		// Handle autocomplete selection BEFORE passing to textinput
+		// This prevents textinput from consuming the enter/tab keys
+		if keyMsg, ok := msg.(tea.KeyMsg); ok && shouldShowAutocomplete {
+			// Update autocomplete state if needed
+			if len(m.autocompleteTags) == 0 {
+				m.getTagAutocomplete(previousQuery)
+			}
+
+			// Only handle keys if we actually have suggestions
+			if len(m.autocompleteTags) > 0 {
+				switch keyMsg.String() {
+				case "tab", "enter":
+					// Select the current autocomplete tag
+					m.selectAutocompleteTag()
+					// Don't pass this message to textinput
+					return m, tea.Batch(cmds...)
+				case "up", "down":
+					// Navigate autocomplete
+					if queryCmd := m.updateQueryMode(msg); queryCmd != nil {
+						cmds = append(cmds, queryCmd)
+					}
+					// Don't pass this message to textinput
+					return m, tea.Batch(cmds...)
+				}
+			}
+		}
 
 		var cmd tea.Cmd
 		m.queryInput, cmd = m.queryInput.Update(msg)

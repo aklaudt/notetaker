@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -45,16 +46,31 @@ func (m *Model) RenderQueryModeUI() string {
 	// Build UI components
 	title := renderQueryTitle()
 	searchBox := renderSearchBox(m.queryInput.View())
+
+	// Get tag autocomplete suggestions if user is typing a tag
+	searchText := m.queryInput.Value()
+	var autocompleteUI string
+	if strings.Contains(searchText, "#") {
+		autocomplete := m.getTagAutocomplete(searchText)
+		if len(autocomplete) > 0 {
+			autocompleteUI = renderTagAutocomplete(autocomplete, m.autocompleteIdx, 5)
+		}
+	}
+
 	results := renderNotesResultsList(m.results, m.cursor, getContentHeight(m.height)-6)
 	footer := renderQueryFooter(m.err)
 
 	// Arrange components
+	var components []string
+	components = append(components, title, searchBox)
+	if autocompleteUI != "" {
+		components = append(components, autocompleteUI)
+	}
+	components = append(components, results, footer)
+
 	container := lipgloss.JoinVertical(
 		lipgloss.Top,
-		title,
-		searchBox,
-		results,
-		footer,
+		components...,
 	)
 
 	// Add padding
@@ -240,4 +256,67 @@ func SeparatorLine(width int, char string) string {
 		char = "─"
 	}
 	return strings.Repeat(char, width)
+}
+
+// renderTagAutocomplete renders a dropdown menu for tag suggestions
+func renderTagAutocomplete(tags []string, selectedIdx int, maxItems int) string {
+	if len(tags) == 0 {
+		return ""
+	}
+
+	// Limit to maxItems
+	displayTags := tags
+	displayIndices := make([]int, len(tags))
+	for i := range displayIndices {
+		displayIndices[i] = i
+	}
+
+	if len(tags) > maxItems {
+		displayTags = tags[:maxItems]
+		displayIndices = displayIndices[:maxItems]
+	}
+
+	// Style the autocomplete dropdown
+	unselectedStyle := lipgloss.NewStyle().
+		Foreground(lipgloss.Color("240")).
+		Background(lipgloss.Color("235")).
+		Padding(0, 1)
+
+	selectedStyle := lipgloss.NewStyle().
+		Foreground(lipgloss.Color("255")).
+		Background(lipgloss.Color("63")).
+		Padding(0, 1)
+
+	var items []string
+	for i, tag := range displayTags {
+		// Highlight selected tag
+		if displayIndices[i] == selectedIdx {
+			items = append(items, selectedStyle.Render("➜ #"+tag))
+		} else {
+			items = append(items, unselectedStyle.Render("  #"+tag))
+		}
+	}
+
+	// Add indicator if there are more tags
+	if len(tags) > maxItems {
+		items = append(items, unselectedStyle.Render("  ... and "+(fmt.Sprintf("%d", len(tags)-maxItems))+" more"))
+	}
+
+	// Add instructions
+	instructions := lipgloss.NewStyle().
+		Foreground(lipgloss.Color("240")).
+		Italic(true).
+		Render("(↑↓ navigate, tab/enter to select)")
+
+	dropdown := lipgloss.JoinVertical(lipgloss.Left, items...)
+	dropdown = lipgloss.JoinVertical(lipgloss.Left, dropdown, instructions)
+
+	// Add border
+	bordered := lipgloss.NewStyle().
+		Border(lipgloss.NormalBorder()).
+		BorderForeground(lipgloss.Color("240")).
+		Padding(0, 0).
+		Render(dropdown)
+
+	return bordered
 }
