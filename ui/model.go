@@ -43,10 +43,13 @@ const (
 
 // NewModel creates a new Model instance
 func NewModel() Model {
-	// Initialize capture input
+	// Initialize capture input with fixed size for centered box
 	ti := textarea.New()
 	ti.Placeholder = "Type your note here...\nAdd tags with #tagname"
 	ti.Focus()
+	ti.SetWidth(60)
+	ti.SetHeight(6)
+	ti.ShowLineNumbers = false
 
 	// Initialize query input
 	qi := textinput.New()
@@ -78,8 +81,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.captureInput.SetWidth(m.width - 4)
-		m.captureInput.SetHeight(m.height - 8)
+		// Set fixed size for capture input (for centered box)
+		m.captureInput.SetWidth(60)
+		m.captureInput.SetHeight(6)
 		m.viewport.Width = m.width - 4
 		m.viewport.Height = m.height - 8
 		m.queryInput.Width = m.width - 10

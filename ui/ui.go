@@ -20,20 +20,35 @@ func (m *Model) RenderCaptureModeUI() string {
 	editor := m.captureInput.View()
 	footer := renderCaptureFooter(m.err)
 
-	// Arrange components
-	container := lipgloss.JoinVertical(
-		lipgloss.Top,
+	// Arrange components vertically
+	content := lipgloss.JoinVertical(
+		lipgloss.Left,
 		title,
+		"",
 		editor,
+		"",
 		footer,
 	)
 
-	// Add padding
-	paddedContainer := lipgloss.NewStyle().
-		Padding(1, 2).
-		Render(container)
+	// Wrap in a pretty border box with thick rounded border
+	boxStyle := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(lipgloss.Color("105")).
+		Padding(2, 3).
+		Width(70)
 
-	return paddedContainer
+	boxedContent := boxStyle.Render(content)
+
+	// Center the box in the terminal
+	centeredBox := lipgloss.Place(
+		m.width,
+		m.height,
+		lipgloss.Center,
+		lipgloss.Center,
+		boxedContent,
+	)
+
+	return centeredBox
 }
 
 // RenderQueryModeUI renders the full query mode interface
@@ -83,11 +98,20 @@ func (m *Model) RenderQueryModeUI() string {
 
 // renderCaptureTitle renders the capture mode title
 func renderCaptureTitle() string {
-	title := FormatTitle("✎ Quick Note")
+	title := lipgloss.NewStyle().
+		Foreground(lipgloss.Color("212")).
+		Bold(true).
+		Align(lipgloss.Center).
+		Width(60).
+		Render("✎ Quick Note")
+
 	subtitle := lipgloss.NewStyle().
 		Foreground(lipgloss.Color("240")).
 		Italic(true).
+		Align(lipgloss.Center).
+		Width(60).
 		Render("Jot down your thoughts with tags")
+
 	return lipgloss.JoinVertical(lipgloss.Left, title, subtitle)
 }
 
@@ -147,12 +171,20 @@ func renderNotesResultsList(results []notes.Note, cursor int, maxHeight int) str
 // renderCaptureFooter renders the footer for capture mode
 func renderCaptureFooter(err error) string {
 	if err != nil {
-		return FormatError(err.Error())
+		errorMsg := lipgloss.NewStyle().
+			Foreground(lipgloss.Color("196")).
+			Bold(true).
+			Align(lipgloss.Center).
+			Width(60).
+			Render("✘ Error: " + err.Error())
+		return errorMsg
 	}
 
 	help := lipgloss.NewStyle().
 		Foreground(lipgloss.Color("240")).
-		Render("ctrl+s or esc:save  /:search  ctrl+q:quit")
+		Align(lipgloss.Center).
+		Width(60).
+		Render("ctrl+s or esc: save  /: search  ctrl+q: quit")
 	return help
 }
 
