@@ -308,15 +308,14 @@ func renderTagAutocomplete(tags []string, selectedIdx int, maxItems int) string 
 		displayIndices = displayIndices[:maxItems]
 	}
 
-	// Style the autocomplete dropdown
+	// Style the autocomplete dropdown using app color scheme
 	unselectedStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("240")).
-		Background(lipgloss.Color("235")).
+		Foreground(secondaryText).
 		Padding(0, 1)
 
 	selectedStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("255")).
-		Background(lipgloss.Color("63")).
+		Foreground(textColor).
+		Background(focusedColor).
 		Padding(0, 1)
 
 	var items []string
@@ -336,7 +335,7 @@ func renderTagAutocomplete(tags []string, selectedIdx int, maxItems int) string 
 
 	// Add instructions
 	instructions := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("240")).
+		Foreground(mutedColor).
 		Italic(true).
 		Render("(↑↓ navigate, tab/enter to select)")
 
@@ -346,7 +345,7 @@ func renderTagAutocomplete(tags []string, selectedIdx int, maxItems int) string 
 	// Add border
 	bordered := lipgloss.NewStyle().
 		Border(lipgloss.NormalBorder()).
-		BorderForeground(lipgloss.Color("240")).
+		BorderForeground(borderColor).
 		Padding(0, 0).
 		Render(dropdown)
 
